@@ -8,7 +8,6 @@ format:
         footer: "[Return Home](../part_b_change_detection.qmd)"
         slide-number: true
 bibliography: ../references.bib
-draft: true
 ---
 
 ## Objectives {.smaller}
@@ -343,14 +342,15 @@ DoD after a vertical shift (left) and the bias field fitted on stable cells (rig
 
 ## Significant change {.smaller}
 
-![](../images/a6b_dod.webp){width="82%" fig-align="center" fig-alt="Two maps of Lake Wheeler. The corrected DoD: near zero over most of the site, light lowering in several fields, large values of both signs along the tree lines. The significant change over the 2025 orthophoto: lowering over the fields that carried a crop in 2024, raising along the tree lines, nothing on the roads and the bare field."}
+![](../images/a6b_dod.webp){width="82%" fig-align="center" fig-alt="Two maps of Lake Wheeler. The corrected DoD: near zero over most of the site, light lowering in several fields, large values of both signs in the forest at the edge of the survey. The significant change over the 2025 orthophoto, with the forest masked: lowering over the fields that carried a crop in 2024, small patches of both signs at the farm, nothing on the roads and the bare field."}
 
-Corrected DoD (left) and the cells beyond the LoD of 0.35 m (right)
+Corrected DoD (left) and the cells beyond the LoD of 0.35 m, with the forest at the edge of the survey left out (right)
 
 ::: {.notes}
 * In GRASS: `r.dem.change` keeps the cells beyond the LoD, removes isolated cells, and sums the volumes
-* Lowered: 12.8 hectares, median 0.9 m, the fields with a crop in July 2024 and stubble in September 2025. Raised: 5 hectares, median 3.8 m, almost all along the tree lines
-* The tree line values are large and of both signs: a few meters of horizontal offset against tall trees. They dominate the volumes, so the volumes are not a crop volume. Assignment Part 5
+* In the forest at the edge of the survey the corrected DoD reaches 30 m of both signs: a few meters of horizontal offset against tall trees, no stable cells to constrain the bias field, and fewer overlapping images. A DoD is only valid where the surfaces can be compared, so the forest, 7.2 of 45.6 hectares, is left out
+* Lowered: 11.1 hectares, median 0.8 m, the fields with a crop in July 2024 and stubble in September 2025. Raised: 0.9 hectares, median 0.5 m
+* With the forest included the raised area is 5 hectares with a median of 3.8 m, and the raised volume is 26 times larger. Assignment Part 5
 :::
 
 ## Reading the artifacts {.smaller}
@@ -428,15 +428,15 @@ Change objects by type [@white_rapid-dem_2022]
 
 | 2024 \\ 2025 (ha) | vegetation | bare or built | total 2024 |
 |---|---|---|---|
-| **vegetation** | 5.57 | 20.20 | 25.77 |
-| **bare or built** | 1.12 | 18.37 | 19.49 |
-| **total 2025** | 6.69 | 38.57 | 45.26 |
+| **vegetation** | 0.90 | 18.84 | 19.74 |
+| **bare or built** | 0.82 | 17.81 | 18.63 |
+| **total 2025** | 1.72 | 36.65 | 38.37 |
 
-![](../images/a6b_from_to.webp){width="88%" fig-align="center" fig-alt="Three maps of Lake Wheeler. Classes in July 2024: vegetation over tree lines and most fields. Classes in September 2025: bare or built over almost all fields. From-to classes: vegetation to bare over the crop fields, unchanged vegetation on the tree lines, unchanged bare on roads and the eastern field."}
+![](../images/a6b_from_to.webp){width="88%" fig-align="center" fig-alt="Three maps of Lake Wheeler with the forest at the edge masked. Classes in July 2024: vegetation over most fields. Classes in September 2025: bare or built over almost all fields. From-to classes: vegetation to bare over the crop fields, unchanged vegetation on grassed strips, unchanged bare on roads and the eastern field."}
 
 ::: {.notes}
-* Lake Wheeler with two classes from a VARI threshold: 20.2 hectares went from vegetation to bare, 1.1 the other way
-* The totals alone, 25.8 to 6.7 hectares of vegetation, hide the 1.1 hectares that went the other way; the matrix shows both
+* Lake Wheeler with two classes from a VARI threshold, inside the analysis area of the DoD: 18.8 hectares went from vegetation to bare, 0.8 the other way
+* The totals alone, 19.7 to 1.7 hectares of vegetation, hide the 0.8 hectares that went the other way; the matrix shows both
 * Assignment Part 6
 :::
 
@@ -457,10 +457,10 @@ Change objects by type [@white_rapid-dem_2022]
 
 | Method | Reports | Vegetation loss at Lake Wheeler |
 |---|---|---|
-| Index differencing | Less green than before | 26.7 ha |
-| DEM of Difference with LoD | Surface lower than before | 12.7 ha |
-| Post-classification | Vegetation class to bare class | 20.2 ha |
-| All three agree | | 9.3 ha |
+| Index differencing | Less green than before | 22.3 ha |
+| DEM of Difference with LoD | Surface lower than before | 11.1 ha |
+| Post-classification | Vegetation class to bare class | 18.8 ha |
+| All three agree | | 8.7 ha |
 
 ::: {.incremental}
 - The methods answer different questions and are expected to differ
@@ -469,7 +469,7 @@ Change objects by type [@white_rapid-dem_2022]
 :::
 
 ::: {.notes}
-* The same two surveys, three numbers between 13 and 27 hectares
+* The same two surveys and the same 38.4 hectares, three numbers between 11 and 22 hectares
 * For "how much crop was harvested" the DoD is the wrong tool on this pair: its LoD of 0.35 m is close to the height of a low crop
 * For "where did the surface change by more than a third of a meter" it is the only tool
 :::
