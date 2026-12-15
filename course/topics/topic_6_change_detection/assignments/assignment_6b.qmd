@@ -13,10 +13,8 @@ notebook-view:
   - notebook: change_detection.ipynb
     title: "UAS change detection in GRASS"
     url: https://colab.research.google.com/github/ncsu-geoforall-lab/gis-584-uas-course/blob/gh-pages/course/topics/topic_6_change_detection/assignments/change_detection.ipynb
-# Restore when 6B leaves draft; a draft page still publishes its resources.
-# resources:
-#   - change_detection.ipynb
-draft: true
+resources:
+  - change_detection.ipynb
 ---
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ncsu-geoforall-lab/gis-584-uas-course/blob/gh-pages/course/topics/topic_6_change_detection/assignments/change_detection.ipynb)
@@ -284,7 +282,7 @@ r.univar map=dod zones=roads_rast
 
 The bias field spans 12 m across the site. After removing it, the stable cells agree to about 0.1 m where the correction was fitted and to 0.35 m in the held out blocks. The held out number is the one to report: it describes cells the correction did not see.
 
-## Part 5: Level of detection and significant change
+## Part 5: Level of detection, analysis area, and significant change
 
 ### Level of detection
 
@@ -296,9 +294,39 @@ r.dem.lod dod=dod output=lod method=global stable_mask=stable_check confidence=0
 
 > NMAD: 0.1781 m, LoD: 0.3490 m (uniform)
 
+### Analysis area
+
+Before you apply the level of detection, look at the corrected DoD again (left panel of the figure in the next step). Over the fields it is close to zero, but in the forest along the western, northern, and southwestern edges of the survey it is saturated in both directions, up to 30 m. The forest did not grow or shrink by 30 m. Three things come together there:
+
+- A horizontal offset of 1 to 3 m remains, and next to a 15 m tree a shift of a few meters is a height difference of many meters.
+- The bias field was fitted on stable cells, and the forest has none, so the dome correction is extrapolated there.
+- The forest is at the edge of the flight, where fewer images overlap, and tree canopy is the hardest surface to reconstruct.
+
+A DoD is only valid where the two surfaces can be compared. If the forest stays in, it supplies most of the raised cells and most of the volume, and the change in the fields cannot be read from the totals. Leave the forest out.
+
+The forest can be found in the data. Tree canopy is green at both dates (the crops are not: they were harvested by September), and it is rough in the DSM. Mark the cells with VARI above 0.05 at both dates and a slope above 30 degrees within one meter, and take the share of marked cells within 5 m of each cell with [r.neighbors](https://grass.osgeo.org/grass85/manuals/r.neighbors.html). Cells with a share above 0.3 are tree cover. [r.reclass.area](https://grass.osgeo.org/grass85/manuals/r.reclass.area.html) keeps the patches larger than 0.25 hectares, which is the forest; the single trees at the farm are smaller and stay in the analysis. [r.grow](https://grass.osgeo.org/grass85/manuals/r.grow.html) widens the forest by 10 m (its radius is given in cells, so 20 cells of 0.5 m) to cover the edge of the crowns and the remaining offset. Then replace the mask of Part 2 with the analysis area.
+
+```bash
+r.mapcalc expression="tree_cell = if(vari_2024 > 0.05 && vari_2025n > 0.05 && slope_2024_max > 30, 1, 0)"
+r.neighbors -c input=tree_cell output=tree_share size=21 method=average
+r.mapcalc expression="tree_cover = if(tree_share > 0.3, 1, null())"
+r.reclass.area input=tree_cover output=forest value=0.25 mode=greater
+r.grow input=forest output=forest_buffer radius=20.01
+r.mapcalc expression="analysis = if(!isnull(both) && isnull(forest_buffer), 1, null())"
+r.mask -r
+r.mask raster=analysis
+r.univar map=analysis
+```
+
+> covered by both surveys: 45.6 hectares; forest left out: 7.2 hectares; analysis area: 38.4 hectares
+
+![](../images/a6b_analysis_area.webp){width="60%" fig-alt="The 2024 orthophoto inside the analysis area: the fields, the roads, and the farm with its single trees. The forest along the western, northern, and southwestern edges of the survey is masked."}
+
+From here on the mask is the analysis area.
+
 ### Significant change and volumes
 
-[r.dem.change](https://grass.osgeo.org/grass85/manuals/addons/r.dem.change.html) keeps the cells of the DoD whose absolute value exceeds the LoD, removes isolated cells with the `-n` flag, and sums the volumes of surface raising and lowering. The tool uses the terms of geomorphology, deposition and erosion; on this site a raised surface is mostly taller vegetation and a lowered surface mostly vegetation that was removed.
+[r.dem.change](https://grass.osgeo.org/grass85/manuals/addons/r.dem.change.html) keeps the cells of the DoD whose absolute value exceeds the LoD, removes isolated cells with the `-n` flag, and sums the volumes of surface raising and lowering. The tool uses the terms of geomorphology, deposition and erosion; on this site a raised surface is mostly taller vegetation and a lowered surface mostly vegetation that was removed. The tool works inside the mask, so the forest is left out of the map and of the volumes.
 
 ```bash
 r.dem.change -n dod=dod lod=lod output_sig=dod_significant volume_csv=$HOME/volume.csv
@@ -306,13 +334,15 @@ r.mapcalc expression="dod_class = if(isnull(dod_significant), 2, if(dod_signific
 r.report map=dod_class units=h,p
 ```
 
-> Deposition: 222,506.9 m3 (201,289 cells), Erosion: 221,508.8 m3 (513,187 cells), Net: 998.1 m3
+> Deposition: 8,413.1 m3 (37,322 cells), Erosion: 123,521.5 m3 (445,007 cells), Net: -115,108.4 m3
 >
-> surface lowered: 12.83 ha (28.1 %), below the level of detection: 27.73 ha (60.8 %), surface raised: 5.03 ha (11.0 %)
+> surface lowered: 11.13 ha (29.0 %), below the level of detection: 26.34 ha (68.6 %), surface raised: 0.93 ha (2.4 %)
 
-![](../images/a6b_dod.webp){width="100%" fig-alt="Two maps. The corrected DoD: white, near zero, over most of the site, light blue lowering in several fields, and saturated red and blue along the western tree line and around the trees at the farm. The significant change drawn over the 2025 orthophoto: blue lowering over the fields that carried a crop in 2024, red raising along the tree lines, and no color on the roads and the bare field."}
+![](../images/a6b_dod.webp){width="100%" fig-alt="Two maps. The corrected DoD: white, near zero, over most of the site, light blue lowering in several fields, and saturated red and blue in the forest along the western edge and around the trees at the farm. The significant change drawn over the 2025 orthophoto inside the analysis area, with the forest masked: blue lowering over the fields that carried a crop in 2024, small red and blue patches at the farm, pale red along the eastern edge, and no color on the roads and the bare field."}
 
-The lowered cells have a median of -0.9 m and cover the fields that carried a crop in July 2024 and were harvested by September 2025. The raised cells have a median of 3.8 m and lie almost entirely along the tree lines, where a horizontal offset of a few meters against 15 m trees produces large differences of both signs. The two volumes are therefore not a crop volume: the tree line cells dominate them.
+The lowered cells have a median of -0.8 m and cover the fields that carried a crop in July 2024 and were harvested by September 2025. The raised cells cover less than one hectare, with a median of 0.5 m, and lie mostly along the eastern edge of the survey and around the farm.
+
+For comparison, the same step with the forest included reports 5.0 hectares of raised surface with a median of 3.8 m, and a raised volume of 222,507 m3 instead of 8,413 m3. The volumes of the analysis area still contain the trees and buildings at the farm, where the differences reach 20 m, so read them together with the map.
 
 Zoom to the farm buildings:
 
@@ -329,11 +359,11 @@ Each building shows a raised band on one side and a lowered band on the other. T
 
 Connect this result with Part 3 by the mean DoD inside each VARI change class (make a raster of each class with `r.mapcalc` and use it as `zones`):
 
-> where VARI shows a vegetation decrease: median -0.22 m; no change: median -0.02 m; vegetation increase: median 0.11 m
+> where VARI shows a vegetation decrease: median -0.26 m; no change: median -0.03 m; vegetation increase: median 0.03 m
 
 ## Part 6: Post-classification comparison
 
-The third way to detect change is to classify each date on its own and compare the two maps. Use a classification that can be applied to both orthophotos: a cell is vegetation if its VARI is above 0.05 and bare or built otherwise, with the normalized index for 2025. `r.stats` on the two maps together gives the from-to matrix, the area of each combination of class in 2024 and class in 2025.
+The third way to detect change is to classify each date on its own and compare the two maps. Use a classification that can be applied to both orthophotos: a cell is vegetation if its VARI is above 0.05 and bare or built otherwise, with the normalized index for 2025. `r.stats` on the two maps together gives the from-to matrix, the area of each combination of class in 2024 and class in 2025. The mask of Part 5 is still set, so the matrix covers the analysis area.
 
 ```bash
 r.mapcalc expression="class_2024 = if(vari_2024 > 0.05, 1, 2)"
@@ -344,24 +374,24 @@ r.mapcalc expression="from_to = (class_2024 - 1) * 2 + class_2025"
 
 | 2024 \\ 2025 (ha) | vegetation | bare or built | total 2024 |
 |---|---|---|---|
-| **vegetation** | 5.57 | 20.20 | 25.77 |
-| **bare or built** | 1.12 | 18.37 | 19.49 |
-| **total 2025** | 6.69 | 38.57 | 45.26 |
+| **vegetation** | 0.90 | 18.84 | 19.74 |
+| **bare or built** | 0.82 | 17.81 | 18.63 |
+| **total 2025** | 1.72 | 36.65 | 38.37 |
 
-![](../images/a6b_from_to.webp){width="100%" fig-alt="Three maps of the site. Classes in July 2024: vegetation in green over the tree lines and most fields, bare or built in tan. Classes in September 2025: bare or built over almost all fields, vegetation only on the tree lines and grassed strips. From-to classes: vegetation to bare in brown over the crop fields, unchanged vegetation in green on the tree lines, unchanged bare in grey on the roads and the eastern field, and bare to vegetation in light green on a few strips."}
+![](../images/a6b_from_to.webp){width="100%" fig-alt="Three maps of the analysis area, with the forest masked. Classes in July 2024: vegetation in green over most fields, bare or built in tan. Classes in September 2025: bare or built over almost all fields, vegetation only on grassed strips and the trees at the farm. From-to classes: vegetation to bare in brown over the crop fields, unchanged vegetation in green on the grassed strips, unchanged bare in grey on the roads and the eastern field, and bare to vegetation in light green on a few strips."}
 
 ### The three methods side by side
 
-The area each method reports as a loss of vegetation, from `r.stats` on the three maps together:
+The area each method reports as a loss of vegetation inside the analysis area, from `r.stats` on the three maps together:
 
 | Method | Area (ha) |
 |---|---|
-| VARI decrease below -0.1 (Part 3) | 26.74 |
-| Surface lowered beyond the LoD (Part 5) | 12.72 |
-| Vegetation to bare (Part 6) | 20.20 |
-| All three agree | 9.27 |
+| VARI decrease below -0.1 (Part 3) | 22.29 |
+| Surface lowered beyond the LoD (Part 5) | 11.11 |
+| Vegetation to bare (Part 6) | 18.84 |
+| All three agree | 8.68 |
 
-The spectral methods report twice the area of the DoD. A crop row that was green in July and stubble in September changes the index everywhere, but the surface drops by more than 0.35 m only where the crop was tall. Remove the mask when you are done:
+The spectral methods report up to twice the area of the DoD. The area for Part 3 is smaller than in that part, because it is now counted inside the analysis area. A crop row that was green in July and stubble in September changes the index everywhere, but the surface drops by more than 0.35 m only where the crop was tall. Remove the mask when you are done:
 
 ```bash
 r.mask -r
@@ -375,7 +405,7 @@ Prepare a report (3 to 5 pages including figures):
 2. **Horizontal co-registration**: the offset model, the remaining offsets, and the farm building map after the correction, with a sentence on where the correction is least reliable and why.
 3. **Index differencing**: the radiometric offset, the VARI difference map, and the areas of the three change classes, with a paragraph on how much of the decrease you attribute to the season.
 4. **DSM co-registration**: the vertical bias, the DoD after the vertical shift, the bias field, and the standard deviation of the corrected DoD on the fit cells, the held out cells, and the roads, with a paragraph on what the dome is and why the vertical shift did not remove it.
-5. **Level of detection and change**: the LoD, the map of significant change, and the volumes, with a paragraph on which changes are real and which are artifacts of the registration.
+5. **Level of detection and change**: the LoD, the size of the analysis area, the map of significant change, and the volumes, with a paragraph on why the forest was left out and on which of the remaining changes are real and which are artifacts of the registration.
 6. **Comparison of methods**: the from-to matrix and the areas of vegetation loss from the three methods, why they differ, and what ground control points in the 2025 survey would have changed in this assignment.
 
 ## Submission
@@ -391,7 +421,7 @@ Upload to Moodle, Assignment 6B:
 * **Horizontal co-registration**: the correction is applied and its remaining error is reported.
 * **Index differencing**: the index is normalized, differenced, and thresholded, and the seasonal part of the change is discussed.
 * **DSM co-registration**: the vertical shift and the bias field are computed, and the correction is assessed on held out cells.
-* **Level of detection and change**: the LoD is derived from stable cells, significant change is mapped, and real change is separated from registration artifacts.
+* **Level of detection and change**: the LoD is derived from stable cells, the analysis is limited to the area where the DoD is valid, significant change is mapped, and real change is separated from registration artifacts.
 * **Comparison of methods**: the from-to matrix is computed and the three results are compared.
 * **Interpretation**: conclusions tie back to the lecture: co-registration, stable surfaces, pseudo-invariant features, DEM of Difference, level of detection, post-classification comparison.
 * On-time submission.
